@@ -1483,6 +1483,17 @@ if(typeof module!=='undefined' && module.exports){
       scheduleReconnect();
     });
   }
+  // 页面关闭/切后台前，主动通知对手自己即将离开，便于对方尽快进入重连流程
+  function notifyLeaving(){
+    if(!netMode || manualLeave || isSpectator) return;
+    if(conn && conn.open){ try{ conn.send({type:'leave'}); }catch(e){} }
+    for(const sc of specConnList){ if(sc && sc.open){ try{ sc.send({type:'leave'}); }catch(e){} } }
+  }
+  window.addEventListener('pagehide', notifyLeaving);
+  window.addEventListener('beforeunload', notifyLeaving);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='hidden') notifyLeaving();
+  });
 
   function exitOnlineMode(){
     manualLeave=true;
@@ -1792,6 +1803,11 @@ if(typeof module!=='undefined' && module.exports){
         break;
       case 'chat':
         addChatMsg(msg.from, msg.text, msg.role);
+        break;
+      case 'leave':
+        // 对手主动离开：触发断线重连流程
+        connected=false;
+        scheduleReconnect();
         break;
       case 'over':
         if(msg.over){
